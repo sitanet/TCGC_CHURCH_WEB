@@ -101,6 +101,10 @@ class ConferenceRegistration(models.Model):
         default=False,
         help_text="Marked by admin when registration/payment is confirmed",
     )
+    is_tcgc_verified = models.BooleanField(
+        default=False,
+        help_text="Marked when feeding is verified/paid for by TCGC (church-sponsored)",
+    )
     amount_paid = models.DecimalField(
         max_digits=10,
         decimal_places=2,
