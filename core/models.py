@@ -279,7 +279,7 @@ class IMGCFeedingConfig(models.Model):
     def get_config(cls):
         """Safely fetch singleton config instance or return default without crashing."""
         try:
-            config = cls.objects.first()
+            config = cls.objects.order_by('id').first()
             if not config:
                 config = cls.objects.create(
                     id=1,
