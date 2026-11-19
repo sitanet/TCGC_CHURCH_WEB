@@ -877,6 +877,11 @@ def registration(request):
         else:
             feeding_days = ''
 
+        feeding_disabled = bool(getattr(feeding_config, 'disable_feeding', False))
+        if feeding_disabled:
+            feeding_subscription = 'none'
+            feeding_days = ''
+
         if errors:
             first_err_msg = errors.get('duplicate') or next(iter(errors.values()), 'Please check your input and try again.')
             if request.headers.get('x-requested-with') == 'XMLHttpRequest' or request.content_type == 'application/json':
@@ -899,6 +904,7 @@ def registration(request):
                 'camping_phone': CAMPING_DISPATCH_PHONE,
                 'lunch_phone': LUNCH_DISPATCH_PHONE,
                 'service_team_daily_cost': feeding_config.service_team_daily_cost,
+                'feeding_disabled': feeding_disabled,
             })
 
         # Compute dynamic feeding fee for TCGC Service Team (`church_worker` + `lunch_only`)
@@ -1039,6 +1045,7 @@ def registration(request):
         'camping_phone': CAMPING_DISPATCH_PHONE,
         'lunch_phone': LUNCH_DISPATCH_PHONE,
         'service_team_daily_cost': feeding_config.service_team_daily_cost,
+        'feeding_disabled': bool(getattr(feeding_config, 'disable_feeding', False)),
     })
 
 
@@ -1298,6 +1305,17 @@ def registration_edit(request, registration_code):
         else:
             feeding_days = ''
 
+        feeding_disabled = bool(getattr(feeding_config, 'disable_feeding', False))
+        if feeding_disabled:
+            # Prevent anyone from subscribing for feeding when disabled; preserve existing plan only if already subscribed
+            if reg.feeding_subscription in ['lunch_dinner', 'lunch_only']:
+                if feeding_subscription != 'none':
+                    feeding_subscription = reg.feeding_subscription
+                    feeding_days = reg.feeding_days or ('All Days' if feeding_subscription == 'lunch_dinner' else '')
+            else:
+                feeding_subscription = 'none'
+                feeding_days = ''
+
         if errors:
             first_err_msg = next(iter(errors.values()), 'Please check your input and try again.')
             if request.headers.get('x-requested-with') == 'XMLHttpRequest' or request.content_type == 'application/json':
@@ -1315,6 +1333,7 @@ def registration_edit(request, registration_code):
                 'camping_phone': CAMPING_DISPATCH_PHONE,
                 'lunch_phone': LUNCH_DISPATCH_PHONE,
                 'service_team_daily_cost': feeding_config.service_team_daily_cost,
+                'feeding_disabled': feeding_disabled,
             })
 
         # Recalculate fees
@@ -1432,6 +1451,7 @@ def registration_edit(request, registration_code):
         'camping_phone': CAMPING_DISPATCH_PHONE,
         'lunch_phone': LUNCH_DISPATCH_PHONE,
         'service_team_daily_cost': feeding_config.service_team_daily_cost,
+        'feeding_disabled': bool(getattr(feeding_config, 'disable_feeding', False)),
     })
 
 

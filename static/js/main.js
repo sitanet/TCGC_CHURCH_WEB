@@ -42,6 +42,8 @@ document.addEventListener('DOMContentLoaded', () => {
     const campingInputs = document.querySelectorAll('.camping-feed-input');
     const nonCampingInputs = document.querySelectorAll('.non-camping-feed-input');
     const onlineNoneInput = document.getElementById('feedOnlineNone');
+    const feedingDisabledEl = document.getElementById('feedingDisabledFlag');
+    const isFeedingDisabled = feedingDisabledEl && feedingDisabledEl.value === '1';
 
     const formatNaira = (amt) =>
         '₦' + amt.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -121,7 +123,9 @@ document.addEventListener('DOMContentLoaded', () => {
             campingInputs.forEach((i) => (i.disabled = false));
             const hasChecked = Array.from(campingInputs).some((i) => i.checked);
             if (!hasChecked) {
-                const defaultFeed = document.getElementById('feedCampingFull');
+                const defaultFeed = isFeedingDisabled
+                    ? document.getElementById('feedCampingNone')
+                    : (document.getElementById('feedCampingFull') || document.getElementById('feedCampingNone'));
                 if (defaultFeed) defaultFeed.checked = true;
             }
             handleLunchSelection(false);
@@ -136,7 +140,9 @@ document.addEventListener('DOMContentLoaded', () => {
             nonCampingInputs.forEach((i) => (i.disabled = false));
             const hasChecked = Array.from(nonCampingInputs).some((i) => i.checked);
             if (!hasChecked) {
-                const defaultFeed = document.getElementById('feedNonCampingLunch');
+                const defaultFeed = isFeedingDisabled
+                    ? document.getElementById('feedNonCampingNone')
+                    : (document.getElementById('feedNonCampingLunch') || document.getElementById('feedNonCampingNone'));
                 if (defaultFeed) defaultFeed.checked = true;
             }
             const lunchRadio = document.getElementById('feedNonCampingLunch');

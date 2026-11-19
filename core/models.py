@@ -260,6 +260,10 @@ class IMGCFeedingConfig(models.Model):
         default='Please make transfer to the account above and use your Registration Code as payment reference.',
         help_text="Payment instructions displayed to workers",
     )
+    disable_feeding = models.BooleanField(
+        default=False,
+        help_text="When ticked, lunch and camp feeding subscriptions are disabled on IMGC registration and edit forms",
+    )
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
@@ -292,6 +296,7 @@ class IMGCFeedingConfig(models.Model):
                 account_number = ''
                 account_name = ''
                 payment_notes = 'Please make transfer to the account above and use your Registration Code as payment reference.'
+                disable_feeding = False
             return _FallbackConfig()
 
 

@@ -35,7 +35,8 @@ class ConferenceRegistrationAdmin(admin.ModelAdmin):
 
 @admin.register(IMGCFeedingConfig)
 class IMGCFeedingConfigAdmin(admin.ModelAdmin):
-    list_display = ('service_team_daily_cost', 'bank_name', 'account_number', 'account_name', 'updated_at')
+    list_display = ('service_team_daily_cost', 'disable_feeding', 'bank_name', 'account_number', 'account_name', 'updated_at')
+    list_editable = ('disable_feeding',)
 
 
 @admin.register(OnlineGiving)

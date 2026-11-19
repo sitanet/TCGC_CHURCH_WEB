@@ -412,6 +412,7 @@
         <form action="{% url 'registration' %}" method="POST" id="conference-reg-form" class="tcgc-reg-form">
             {% csrf_token %}
             <input type="hidden" id="serviceTeamDailyRate" value="{{ service_team_daily_cost|default:1500 }}">
+            <input type="hidden" id="feedingDisabledFlag" value="{% if feeding_disabled %}1{% else %}0{% endif %}">
 
             <!-- 1. Personal Information (Node 138:160) -->
             <div class="tcgc-reg-group">
@@ -501,6 +502,7 @@
                 </div>
 
                 <!-- Conditional Field: TCGC Service Team Lunch Plan & Price Box (shown when Designation == 'church_worker') -->
+                {% if not feeding_disabled %}
                 <div id="workerFeedingSection" class="tcgc-reg-conditional-panel" style="display: none; margin-top: 25px;">
                     <div class="tcgc-conditional-header">
                         <h4 class="tcgc-conditional-title">TCGC Service Team Lunch Plan</h4>
@@ -597,6 +599,7 @@
                         </div>
                     </div>
                 </div>
+                {% endif %}
             </div>
 
             <!-- 2. Location & Residence (Node 138:159) -->
@@ -726,6 +729,27 @@
 
                 <!-- DYNAMIC FEEDING BOX 1: CAMPING (ON-SITE) -->
                 <div id="campingFeedingBox" class="tcgc-reg-conditional-panel tcgc-feeding-mode-panel">
+                    {% if feeding_disabled %}
+                    <div class="tcgc-conditional-header">
+                        <h4 class="tcgc-conditional-title">Camping Accommodation (Self-Arranged Feeding)</h4>
+                        <span class="tcgc-conditional-badge" style="background: #FEE2E2; color: #991B1B; border-color: #FCA5A5;">Feeding Subscriptions Closed</span>
+                    </div>
+                    <p class="tcgc-conditional-desc">
+                        <strong>Notice:</strong> Lunch &amp; Camp Feeding subscriptions are currently closed. You can still register for camping with self-arranged meals.
+                    </p>
+                    <div class="tcgc-feeding-options-stack">
+                        <div class="tcgc-feeding-option-card active">
+                            <label class="tcgc-custom-radio tcgc-radio-block">
+                                <input type="radio" name="feeding_subscription" value="none" class="camping-feed-input" id="feedCampingNone" checked>
+                                <span class="tcgc-radio-circle"></span>
+                                <span class="tcgc-radio-text-wrap">
+                                    <strong class="tcgc-radio-main-label">Self-Arranged Feeding</strong>
+                                    <small class="tcgc-radio-sub-label">I will arrange my personal meals outside the conference camp kitchen.</small>
+                                </span>
+                            </label>
+                        </div>
+                    </div>
+                    {% else %}
                     <div class="tcgc-conditional-header">
                         <h4 class="tcgc-conditional-title">Camping Feeding &amp; Accommodation (All 5 Days)</h4>
                         <span class="tcgc-conditional-badge tcgc-badge-gold">&#8358;13,000 / Person (5 Days)</span>
@@ -767,10 +791,32 @@
                             </label>
                         </div>
                     </div>
+                    {% endif %}
                 </div>
 
                 <!-- DYNAMIC FEEDING BOX 2: NON-CAMPING (PHYSICAL DAY) -->
                 <div id="nonCampingFeedingBox" class="tcgc-reg-conditional-panel tcgc-feeding-mode-panel" style="display: none;">
+                    {% if feeding_disabled %}
+                    <div class="tcgc-conditional-header">
+                        <h4 class="tcgc-conditional-title">Day Attendee &amp; Service Team Feeding Plan</h4>
+                        <span class="tcgc-conditional-badge" style="background: #FEE2E2; color: #991B1B; border-color: #FCA5A5;">Feeding Subscriptions Closed</span>
+                    </div>
+                    <p class="tcgc-conditional-desc">
+                        <strong>Notice:</strong> Lunch &amp; Camp Feeding subscriptions are currently closed. New meal subscriptions are no longer accepted.
+                    </p>
+                    <div class="tcgc-feeding-options-stack">
+                        <div class="tcgc-feeding-option-card active">
+                            <label class="tcgc-custom-radio tcgc-radio-block">
+                                <input type="radio" name="feeding_subscription" value="none" class="non-camping-feed-input" id="feedNonCampingNone" disabled checked>
+                                <span class="tcgc-radio-circle"></span>
+                                <span class="tcgc-radio-text-wrap">
+                                    <strong class="tcgc-radio-main-label">No Feeding Subscription (Self-Arranged)</strong>
+                                    <small class="tcgc-radio-sub-label">I will handle my own meals during the conference.</small>
+                                </span>
+                            </label>
+                        </div>
+                    </div>
+                    {% else %}
                     <div class="tcgc-conditional-header">
                         <h4 class="tcgc-conditional-title">Day Attendee &amp; Service Team Feeding Plan</h4>
                         <span class="tcgc-conditional-badge">Physical Day</span>
@@ -860,6 +906,7 @@
                             </label>
                         </div>
                     </div>
+                    {% endif %}
                 </div>
 
                 <!-- DYNAMIC FEEDING BOX 3: ONLINE STREAMING -->
