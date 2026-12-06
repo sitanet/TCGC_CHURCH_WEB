@@ -72,8 +72,12 @@
             </div>
         </div>
 
-        <!-- Switch to Video Streaming Button (Node 138:626 -> LINK 138:287) -->
-        <div class="tcgc-stream-switch-wrap">
+        <!-- Switch to Video Streaming & Citygate Radio Buttons -->
+        <div class="tcgc-stream-switch-wrap" style="display: flex; flex-wrap: wrap; gap: 12px; justify-content: center;">
+            <a href="{% url 'citygate_radio' %}" class="tcgc-btn-stream-switch" style="background: linear-gradient(90deg, #D4AF37, #B88E1E); color: #111; border-color: #D4AF37;">
+                <span>Citygate Radio</span>
+                <span class="tcgc-arrow-long">&#8594;</span>
+            </a>
             <a href="{% url 'video_streaming' %}" class="tcgc-btn-stream-switch">
                 <span>Watch Live</span>
                 <span class="tcgc-arrow-long">&#8594;</span>

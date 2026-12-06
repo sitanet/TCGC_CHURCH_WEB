@@ -1472,6 +1472,70 @@ def video_streaming(request):
     })
 
 
+def _fetch_backend_radio_status():
+    fallback = {
+        'is_live': False,
+        'title': 'Citygate Radio',
+        'stream_url': '',
+        'listener_count': 0,
+        'reactions': {'amen': 0, 'blessed': 0, 'love': 0, 'praise': 0},
+        'total_reactions': 0,
+    }
+    try:
+        req = urllib.request.Request(
+            'https://tcgc.thecitygatechurch.org/api/livestream/status/',
+            headers={'User-Agent': 'TCGC-Web/1.0'},
+        )
+        with urllib.request.urlopen(req, timeout=5) as resp:
+            data = json.loads(resp.read().decode('utf-8'))
+            if isinstance(data, dict):
+                return data
+    except Exception as e:
+        logger.debug(f"[CitygateRadio] Backend status fetch error: {e}")
+    return fallback
+
+
+def citygate_radio(request):
+    """Standalone Citygate Radio web studio page on thecitygatechurch.org."""
+    live_status = _fetch_backend_radio_status()
+    return render(request, 'citygate_radio.html', {
+        'active_page': 'media',
+        'live_status': live_status,
+        'live_status_json': json.dumps(live_status),
+    })
+
+
+def api_radio_status(request):
+    return JsonResponse(_fetch_backend_radio_status())
+
+
+@csrf_exempt
+def api_radio_react(request):
+    if request.method != 'POST':
+        return JsonResponse({'error': 'Method not allowed'}, status=405)
+    try:
+        req = urllib.request.Request(
+            'https://tcgc.thecitygatechurch.org/api/livestream/react/',
+            data=request.body,
+            headers={
+                'Content-Type': 'application/json',
+                'User-Agent': 'TCGC-Web/1.0',
+            },
+            method='POST',
+        )
+        with urllib.request.urlopen(req, timeout=5) as resp:
+            data = json.loads(resp.read().decode('utf-8'))
+            return JsonResponse(data, status=resp.status)
+    except urllib.error.HTTPError as he:
+        try:
+            err = json.loads(he.read().decode('utf-8'))
+        except Exception:
+            err = {'error': str(he)}
+        return JsonResponse(err, status=he.code)
+    except Exception as e:
+        return JsonResponse({'error': str(e)}, status=502)
+
+
 def audio_streaming(request):
     is_app = (
         request.GET.get('app') == '1'
