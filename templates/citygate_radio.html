@@ -567,6 +567,9 @@
             const initialStatus = {{ live_status_json|safe }};
             let isLive = Boolean(initialStatus.is_live);
             let streamUrl = initialStatus.stream_url || '';
+            let isRestream = Boolean(initialStatus.is_restream);
+            let offsetSeconds = Number(initialStatus.offset_seconds || 0);
+            let isLooping = Boolean(initialStatus.is_looping);
             let isPlaying = false;
             let waveStyleIndex = 0;
             const waveNames = ['Aurora', 'Spectrum', 'Helix', 'Pulse'];
@@ -636,6 +639,9 @@
             function updateFromStatus(data) {
                 isLive = Boolean(data.is_live) && Boolean(data.stream_url);
                 streamUrl = data.stream_url || '';
+                isRestream = Boolean(data.is_restream);
+                offsetSeconds = Number(data.offset_seconds || 0);
+                isLooping = Boolean(data.is_looping);
                 const listeners = Number(data.listener_count || 0);
 
                 if (isLive) {
@@ -678,7 +684,20 @@
             function startStream() {
                 if (!isLive || !streamUrl) return;
                 const sep = streamUrl.includes('?') ? '&' : '?';
-                audio.src = `${streamUrl}${sep}_t=${Date.now()}`;
+                audio.loop = isRestream && isLooping;
+                audio.src = isRestream ? streamUrl : `${streamUrl}${sep}_t=${Date.now()}`;
+                if (isRestream && offsetSeconds > 0) {
+                    const seekTarget = offsetSeconds;
+                    const onMeta = () => {
+                        try {
+                            if (audio.duration && seekTarget < audio.duration) {
+                                audio.currentTime = seekTarget;
+                            }
+                        } catch (_) {}
+                        audio.removeEventListener('loadedmetadata', onMeta);
+                    };
+                    audio.addEventListener('loadedmetadata', onMeta);
+                }
                 audioStateLabel.textContent = 'Connecting...';
                 audio.play().then(() => {
                     isPlaying = true;
