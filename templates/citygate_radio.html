@@ -36,9 +36,34 @@
         }
 
         .container {
-            max-width: 720px;
+            max-width: 1020px;
             margin: 0 auto;
             padding: 18px 16px 48px;
+        }
+
+        .layout-grid {
+            display: grid;
+            grid-template-columns: 1fr;
+            gap: 16px;
+            align-items: start;
+        }
+
+        .side-col {
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+        }
+
+        .side-col .card {
+            margin-top: 0;
+        }
+
+        @media (min-width: 900px) {
+            .container { padding: 26px 24px 56px; }
+            .layout-grid {
+                grid-template-columns: 1.25fr 0.95fr;
+                gap: 22px;
+            }
         }
 
         .topbar {
@@ -370,9 +395,29 @@
             100% { transform: translate(calc(-50% + var(--dx)), -220px) scale(1.25); opacity: 0; }
         }
 
+        @media (max-width: 600px) {
+            .container { padding: 14px 12px 36px; }
+            .topbar { flex-wrap: wrap; gap: 10px; padding-bottom: 14px; }
+            .studio-card { padding: 20px 15px 18px; border-radius: 22px; }
+            .controls-row { flex-wrap: wrap; gap: 8px; }
+            .volume-wrap { min-width: 100%; }
+            .stream-meta { width: 100%; text-align: center; }
+            .app-card { flex-direction: column; align-items: stretch; text-align: left; }
+            .store-btns { width: 100%; }
+            .store-btn { flex: 1; text-align: center; }
+        }
+
         @media (max-width: 480px) {
-            .broadcast-title { font-size: 21px; }
+            .broadcast-title { font-size: clamp(19px, 5.2vw, 22px); }
             .top-btn.hide-xs { display: none; }
+            .emblem-wrap { width: 128px; height: 128px; margin-bottom: 16px; }
+            .emblem-core, .ring { width: 96px; height: 96px; }
+            .emblem-icon { width: 38px; height: 38px; }
+        }
+
+        @media (max-width: 400px) {
+            .reactions-grid { grid-template-columns: repeat(2, 1fr); gap: 8px; }
+            .brand-sub { font-size: 10px; }
         }
     </style>
 </head>
@@ -394,6 +439,7 @@
             </div>
         </header>
 
+        <main class="layout-grid">
         <section class="studio-card {% if live_status.is_live %}is-live{% endif %}" id="studioCard">
             <canvas id="ambientWaveCanvas"></canvas>
             <div class="studio-inner">
@@ -464,6 +510,7 @@
             </div>
         </section>
 
+        <div class="side-col">
         <section class="card">
             <div class="card-header">
                 <span class="card-kicker">Live Fellowship Reactions</span>
@@ -509,6 +556,8 @@
                 <a class="store-btn" href="https://apps.apple.com/us/app/citygate-mobile/id6821748352" target="_blank" rel="noopener">App Store</a>
             </div>
         </section>
+        </div>
+        </main>
     </div>
 
     <audio id="radioAudio" preload="none"></audio>
@@ -774,8 +823,12 @@
                     const x = i * slot + (slot - bw) / 2;
                     const y = midY - bh / 2;
                     ctx.beginPath();
-                    ctx.roundRect(x, y, bw, bh, 4);
-                    ctx.fill();
+                    if (typeof ctx.roundRect === 'function') {
+                        ctx.roundRect(x, y, bw, bh, 4);
+                        ctx.fill();
+                    } else {
+                        ctx.fillRect(x, y, bw, bh);
+                    }
                 }
             }
 
