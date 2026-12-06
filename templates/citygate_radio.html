@@ -439,6 +439,9 @@
                         The Citygate Live • Auto-checking studio
                     {% endif %}
                 </p>
+                <div id="sourcePillWrap" style="margin: -8px auto 16px; display: {% if live_status.is_live %}inline-flex{% else %}none{% endif %}; align-items: center; gap: 6px; padding: 4px 12px; border-radius: 999px; background: rgba(212, 175, 55, 0.14); border: 1px solid rgba(212, 175, 55, 0.35); color: #D4AF37; font-size: 11px; font-weight: 700;">
+                    <span id="sourceLabelText">Source: {% if live_status.source == 'mixlr' %}Mixlr{% else %}Citygate Radio{% endif %}</span>
+                </div>
 
                 <div class="wave-strip" id="waveStrip" title="Click to switch wave style">
                     <canvas id="waveStripCanvas"></canvas>
@@ -533,6 +536,8 @@
             const statusText = document.getElementById('statusText');
             const broadcastTitle = document.getElementById('broadcastTitle');
             const broadcastSubtitle = document.getElementById('broadcastSubtitle');
+            const sourcePillWrap = document.getElementById('sourcePillWrap');
+            const sourceLabelText = document.getElementById('sourceLabelText');
             const playBtn = document.getElementById('playBtn');
             const playBtnLabel = document.getElementById('playBtnLabel');
             const audioStateLabel = document.getElementById('audioStateLabel');
@@ -585,15 +590,20 @@
                 const listeners = Number(data.listener_count || 0);
 
                 if (isLive) {
+                    const srcRaw = (data.source || '').toLowerCase();
+                    const srcName = srcRaw === 'mixlr' ? 'Mixlr' : 'Citygate Radio';
                     statusText.textContent = listeners > 0
                         ? `ON AIR • ${listeners} LISTENING`
                         : 'ON AIR • CITYGATE RADIO';
                     broadcastTitle.textContent = (data.title || '').trim() || 'Citygate Radio';
                     broadcastSubtitle.textContent = 'The CityGate Church • Live Audio Broadcast';
+                    sourceLabelText.textContent = 'Source: ' + srcName;
+                    sourcePillWrap.style.display = 'inline-flex';
                 } else {
                     statusText.textContent = 'OFF AIR • STANDBY';
                     broadcastTitle.textContent = 'Citygate Radio';
                     broadcastSubtitle.textContent = 'The Citygate Live • Auto-checking studio';
+                    sourcePillWrap.style.display = 'none';
                     if (isPlaying) stopStream();
                 }
 
