@@ -25,6 +25,11 @@
 
         * { box-sizing: border-box; margin: 0; padding: 0; }
 
+        html, body {
+            max-width: 100%;
+            overflow-x: hidden;
+        }
+
         body {
             font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
             background:
@@ -46,9 +51,14 @@
 
         .layout-grid {
             display: grid;
-            grid-template-columns: 1fr;
+            grid-template-columns: minmax(0, 1fr);
             gap: 18px;
             align-items: start;
+        }
+
+        .layout-grid > *, .studio-card, .side-col, .card {
+            min-width: 0;
+            max-width: 100%;
         }
 
         .side-col {
@@ -60,7 +70,7 @@
         @media (min-width: 920px) {
             .container { padding: 28px 26px 64px; }
             .layout-grid {
-                grid-template-columns: 1.22fr 0.98fr;
+                grid-template-columns: minmax(0, 1.22fr) minmax(0, 0.98fr);
                 gap: 24px;
             }
         }
@@ -258,11 +268,34 @@
             display: flex;
             align-items: center;
             justify-content: center;
+            overflow: hidden;
             cursor: pointer;
             user-select: none;
         }
 
-        .emblem-icon { width: 46px; height: 46px; fill: var(--gold); }
+        .emblem-thumb {
+            position: absolute;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            border-radius: 50%;
+            display: none;
+        }
+
+        .emblem-core.has-thumb .emblem-thumb { display: block; }
+        .emblem-core.has-thumb .emblem-icon { display: none; }
+
+        .emblem-scrim {
+            position: absolute;
+            inset: 0;
+            background: rgba(0, 0, 0, 0.42);
+            display: none;
+        }
+
+        .studio-card.is-playing .emblem-core.has-thumb .emblem-scrim { display: block; }
+
+        .emblem-icon { width: 46px; height: 46px; fill: var(--gold); position: relative; z-index: 2; }
 
         .eq-bars {
             display: none;
@@ -270,6 +303,8 @@
             justify-content: center;
             gap: 4.5px;
             height: 54px;
+            position: relative;
+            z-index: 2;
         }
 
         .studio-card.is-playing .eq-bars { display: flex; }
@@ -389,9 +424,9 @@
             border: 1px solid rgba(255, 255, 255, 0.09);
         }
 
-        .volume-wrap { display: flex; align-items: center; gap: 10px; flex: 1; }
+        .volume-wrap { display: flex; align-items: center; gap: 10px; flex: 1; min-width: 0; }
         .mute-btn { background: none; border: none; color: var(--gold); cursor: pointer; font-size: 16px; display: flex; align-items: center; }
-        input[type="range"].vol-slider { flex: 1; accent-color: var(--gold); cursor: pointer; }
+        input[type="range"].vol-slider { flex: 1; min-width: 0; width: 100%; accent-color: var(--gold); cursor: pointer; }
         .stream-meta { font-size: 11px; font-weight: 700; color: var(--muted); white-space: nowrap; }
 
         /* Right-Column Cards */
@@ -464,6 +499,8 @@
             border-radius: 12px;
             padding: 8px 11px;
             font-size: 12.5px;
+            word-break: break-word;
+            overflow-wrap: anywhere;
         }
 
         .chat-sender { color: var(--gold); font-weight: 700; margin-right: 6px; }
@@ -568,7 +605,9 @@
                         <div class="ring ring-1"></div>
                         <div class="ring ring-2"></div>
                         <div class="ring ring-3"></div>
-                        <div class="emblem-core" id="emblemCore" title="Click to switch wave style while playing">
+                        <div class="emblem-core {% if live_status.has_custom_thumbnail and live_status.thumbnail_url %}has-thumb{% endif %}" id="emblemCore" title="Click to switch wave style while playing">
+                            <img id="emblemThumb" class="emblem-thumb" src="{% if live_status.has_custom_thumbnail %}{{ live_status.thumbnail_url }}{% endif %}" alt="Citygate Radio Thumbnail">
+                            <div class="emblem-scrim"></div>
                             <svg class="emblem-icon" viewBox="0 0 24 24" aria-hidden="true">
                                 <path d="M12 3a9 9 0 0 0-9 9v7c0 1.1.9 2 2 2h3v-8H5v-1a7 7 0 0 1 14 0v1h-3v8h3c1.1 0 2-.9 2-2v-7a9 9 0 0 0-9-9zm-7 12h1v4H5v-4zm13 4v-4h1v4h-1z"/>
                             </svg>
@@ -720,6 +759,7 @@
             const floatingLayer = document.getElementById('floatingLayer');
             const waveStrip = document.getElementById('waveStrip');
             const emblemCore = document.getElementById('emblemCore');
+            const emblemThumb = document.getElementById('emblemThumb');
             const ambientCanvas = document.getElementById('ambientWaveCanvas');
             const stripCanvas = document.getElementById('waveStripCanvas');
             const listenersWrap = document.getElementById('listenersWrap');
@@ -794,6 +834,13 @@
                     broadcastSubtitle.textContent = 'The Citygate Live • Auto-checking studio';
                     sourcePillWrap.style.display = 'none';
                     if (isPlaying) stopStream();
+                }
+
+                if (data.has_custom_thumbnail && data.thumbnail_url) {
+                    emblemThumb.src = data.thumbnail_url;
+                    emblemCore.classList.add('has-thumb');
+                } else {
+                    emblemCore.classList.remove('has-thumb');
                 }
 
                 if (data.reactions) {
