@@ -652,7 +652,8 @@
                     <div class="controls-row">
                         <div class="volume-wrap">
                             <button class="mute-btn" id="muteBtn" type="button" title="Mute / Unmute">🔊</button>
-                            <input type="range" min="0" max="1" step="0.02" value="1" class="vol-slider" id="volumeSlider" aria-label="Volume">
+                            <input type="range" min="0" max="3" step="0.05" value="1.5" class="vol-slider" id="volumeSlider" aria-label="Volume Boost">
+                            <span id="volPercent" style="font-size: 11px; font-weight: 800; color: #FFE082; min-width: 38px; text-align: right;">150%</span>
                         </div>
                         <span class="stream-meta" id="audioStateLabel">128 kbps Live Audio</span>
                     </div>
@@ -720,7 +721,7 @@
         </main>
     </div>
 
-    <audio id="radioAudio" preload="none"></audio>
+    <audio id="radioAudio" preload="none" crossorigin="anonymous"></audio>
 
     <script>
         (function () {
@@ -742,6 +743,43 @@
             let pendingTaps = 0;
 
             const audio = document.getElementById('radioAudio');
+            const volPercent = document.getElementById('volPercent');
+            let audioCtx = null;
+            let gainNode = null;
+            let targetGain = 1.5;
+
+            function ensureGainBoost() {
+                try {
+                    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                    if (!AudioCtx) return;
+                    if (!audioCtx) {
+                        audioCtx = new AudioCtx();
+                        const src = audioCtx.createMediaElementSource(audio);
+                        gainNode = audioCtx.createGain();
+                        src.connect(gainNode);
+                        gainNode.connect(audioCtx.destination);
+                    }
+                    if (audioCtx.state === 'suspended') {
+                        audioCtx.resume();
+                    }
+                    if (gainNode) {
+                        gainNode.gain.value = audio.muted ? 0 : targetGain;
+                    }
+                } catch (_) {}
+            }
+
+            function applyVolume(val) {
+                targetGain = Math.max(0, Math.min(3, Number(val)));
+                audio.muted = targetGain === 0;
+                audio.volume = Math.min(1, targetGain);
+                if (gainNode) {
+                    gainNode.gain.value = audio.muted ? 0 : targetGain;
+                }
+                if (volPercent) {
+                    volPercent.textContent = Math.round(targetGain * 100) + '%';
+                }
+                muteBtn.textContent = audio.muted ? '🔇' : '🔊';
+            }
             const studioCard = document.getElementById('studioCard');
             const statusPill = document.getElementById('statusPill');
             const statusText = document.getElementById('statusText');
@@ -879,6 +917,8 @@
 
             function startStream() {
                 if (!isLive || !streamUrl) return;
+                ensureGainBoost();
+                applyVolume(targetGain);
                 const sep = streamUrl.includes('?') ? '&' : '?';
                 audio.loop = isRestream && isLooping;
                 audio.src = isRestream ? streamUrl : `${streamUrl}${sep}_t=${Date.now()}`;
@@ -924,13 +964,20 @@
             audio.addEventListener('ended', () => { if (isLive && isPlaying) startStream(); });
 
             volumeSlider.addEventListener('input', (e) => {
-                audio.volume = Number(e.target.value);
-                audio.muted = audio.volume === 0;
-                muteBtn.textContent = audio.muted ? '🔇' : '🔊';
+                ensureGainBoost();
+                applyVolume(e.target.value);
             });
             muteBtn.addEventListener('click', () => {
-                audio.muted = !audio.muted;
-                muteBtn.textContent = audio.muted ? '🔇' : '🔊';
+                if (audio.muted) {
+                    const restored = targetGain > 0 ? targetGain : 1.5;
+                    volumeSlider.value = restored;
+                    applyVolume(restored);
+                } else {
+                    audio.muted = true;
+                    if (gainNode) gainNode.gain.value = 0;
+                    muteBtn.textContent = '🔇';
+                    if (volPercent) volPercent.textContent = '0%';
+                }
             });
 
             shareRadioBtn.addEventListener('click', async () => {
