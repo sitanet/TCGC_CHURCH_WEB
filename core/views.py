@@ -1566,6 +1566,44 @@ def api_radio_react(request):
         return JsonResponse({'error': str(e)}, status=502)
 
 
+@csrf_exempt
+def api_radio_heartbeat(request):
+    if request.method != 'POST':
+        return JsonResponse({'error': 'Method not allowed'}, status=405)
+    try:
+        from urllib.parse import urlencode
+        private_key = (request.GET.get('key') or request.GET.get('private_token') or '').strip()
+        url = 'https://tcgc.thecitygatechurch.org/api/livestream/heartbeat/'
+        if private_key:
+            url += '?' + urlencode({'private_token': private_key})
+
+        client_ip = (
+            (request.META.get('HTTP_X_FORWARDED_FOR') or '').split(',')[0].strip()
+            or request.META.get('HTTP_X_REAL_IP')
+            or request.META.get('REMOTE_ADDR')
+            or ''
+        )
+        headers = {
+            'Content-Type': 'application/json',
+            'User-Agent': 'TCGC-Web/1.0',
+        }
+        if client_ip:
+            headers['X-Forwarded-For'] = client_ip
+            headers['X-Real-IP'] = client_ip
+
+        req = urllib.request.Request(
+            url,
+            data=request.body or b'{}',
+            headers=headers,
+            method='POST',
+        )
+        with urllib.request.urlopen(req, timeout=5) as resp:
+            data = json.loads(resp.read().decode('utf-8'))
+            return JsonResponse(data, status=resp.status)
+    except Exception as e:
+        return JsonResponse({'success': False, 'error': str(e)}, status=502)
+
+
 def audio_streaming(request):
     is_app = (
         request.GET.get('app') == '1'

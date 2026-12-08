@@ -1189,10 +1189,51 @@
                 requestAnimationFrame(renderWaves);
             }
 
+            const radioClientId = (() => {
+                try {
+                    let cid = localStorage.getItem('tcgc_radio_client_id');
+                    if (!cid) {
+                        cid = 'web_' + Math.random().toString(36).slice(2, 12);
+                        localStorage.setItem('tcgc_radio_client_id', cid);
+                    }
+                    return cid;
+                } catch (_) {
+                    return 'web_' + Math.random().toString(36).slice(2, 12);
+                }
+            })();
+
+            function sendHeartbeat(leaving = false) {
+                const payload = JSON.stringify({
+                    client_id: radioClientId,
+                    is_playing: Boolean(isPlaying),
+                    leaving: Boolean(leaving),
+                    source: 'web',
+                    private_token: PRIVATE_KEY,
+                });
+                const url = '/api/radio/heartbeat/' + privateQuery;
+                if (leaving && navigator.sendBeacon) {
+                    try {
+                        navigator.sendBeacon(url, new Blob([payload], { type: 'application/json' }));
+                        return;
+                    } catch (_) {}
+                }
+                fetch(url, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: payload,
+                    keepalive: leaving,
+                }).catch(() => {});
+            }
+
             requestAnimationFrame(renderWaves);
             renderListeners(initialStatus.radio_listeners || [], initialStatus.radio_guest_count || 0, initialStatus.radio_connected_count || 0);
             renderUI();
             fetchChat();
+            sendHeartbeat(false);
+            setInterval(() => {
+                if (!document.hidden) sendHeartbeat(false);
+            }, 25000);
+            window.addEventListener('beforeunload', () => sendHeartbeat(true));
         })();
     </script>
 </body>
