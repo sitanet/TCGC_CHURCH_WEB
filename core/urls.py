@@ -51,6 +51,7 @@ urlpatterns = [
     path('radio/', views.citygate_radio, name='radio'),
     path('citygate-radio/', views.citygate_radio, name='citygate_radio'),
     path('api/radio/status/', views.api_radio_status, name='api_radio_status'),
+    path('api/radio/chat/', views.api_radio_chat, name='api_radio_chat'),
     path('api/radio/react/', views.api_radio_react, name='api_radio_react'),
     path('audio-stream/', views.audio_streaming, name='audio_stream'),
     path('api/live-audio/', views.api_live_audio, name='api_live_audio'),

@@ -1509,6 +1509,19 @@ def api_radio_status(request):
     return JsonResponse(_fetch_backend_radio_status())
 
 
+def api_radio_chat(request):
+    try:
+        req = urllib.request.Request(
+            'https://tcgc.thecitygatechurch.org/api/livestream/chat/',
+            headers={'User-Agent': 'TCGC-Web/1.0'},
+        )
+        with urllib.request.urlopen(req, timeout=5) as resp:
+            data = json.loads(resp.read().decode('utf-8'))
+            return JsonResponse(data)
+    except Exception as e:
+        return JsonResponse({'success': False, 'messages': [], 'error': str(e)})
+
+
 @csrf_exempt
 def api_radio_react(request):
     if request.method != 'POST':
