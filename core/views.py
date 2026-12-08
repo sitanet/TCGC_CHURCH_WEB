@@ -1472,7 +1472,7 @@ def video_streaming(request):
     })
 
 
-def _fetch_backend_radio_status():
+def _fetch_backend_radio_status(private_token=''):
     fallback = {
         'is_live': False,
         'title': 'Citygate Radio',
@@ -1482,8 +1482,12 @@ def _fetch_backend_radio_status():
         'total_reactions': 0,
     }
     try:
+        from urllib.parse import urlencode
+        url = 'https://tcgc.thecitygatechurch.org/api/livestream/status/'
+        if private_token:
+            url += '?' + urlencode({'private_token': private_token})
         req = urllib.request.Request(
-            'https://tcgc.thecitygatechurch.org/api/livestream/status/',
+            url,
             headers={'User-Agent': 'TCGC-Web/1.0'},
         )
         with urllib.request.urlopen(req, timeout=5) as resp:
@@ -1497,22 +1501,30 @@ def _fetch_backend_radio_status():
 
 def citygate_radio(request):
     """Standalone Citygate Radio web studio page on thecitygatechurch.org."""
-    live_status = _fetch_backend_radio_status()
+    private_key = (request.GET.get('key') or request.GET.get('private_token') or '').strip()
+    live_status = _fetch_backend_radio_status(private_token=private_key)
     return render(request, 'citygate_radio.html', {
         'active_page': 'media',
         'live_status': live_status,
         'live_status_json': json.dumps(live_status),
+        'private_key': private_key,
     })
 
 
 def api_radio_status(request):
-    return JsonResponse(_fetch_backend_radio_status())
+    private_key = (request.GET.get('key') or request.GET.get('private_token') or '').strip()
+    return JsonResponse(_fetch_backend_radio_status(private_token=private_key))
 
 
 def api_radio_chat(request):
     try:
+        from urllib.parse import urlencode
+        private_key = (request.GET.get('key') or request.GET.get('private_token') or '').strip()
+        url = 'https://tcgc.thecitygatechurch.org/api/livestream/chat/'
+        if private_key:
+            url += '?' + urlencode({'private_token': private_key})
         req = urllib.request.Request(
-            'https://tcgc.thecitygatechurch.org/api/livestream/chat/',
+            url,
             headers={'User-Agent': 'TCGC-Web/1.0'},
         )
         with urllib.request.urlopen(req, timeout=5) as resp:
@@ -1527,8 +1539,13 @@ def api_radio_react(request):
     if request.method != 'POST':
         return JsonResponse({'error': 'Method not allowed'}, status=405)
     try:
+        from urllib.parse import urlencode
+        private_key = (request.GET.get('key') or request.GET.get('private_token') or '').strip()
+        url = 'https://tcgc.thecitygatechurch.org/api/livestream/react/'
+        if private_key:
+            url += '?' + urlencode({'private_token': private_key})
         req = urllib.request.Request(
-            'https://tcgc.thecitygatechurch.org/api/livestream/react/',
+            url,
             data=request.body,
             headers={
                 'Content-Type': 'application/json',

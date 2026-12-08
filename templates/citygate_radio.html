@@ -726,6 +726,8 @@
     <script>
         (function () {
             const initialStatus = {{ live_status_json|safe }};
+            const PRIVATE_KEY = "{{ private_key|default:''|escapejs }}";
+            const privateQuery = PRIVATE_KEY ? ('?key=' + encodeURIComponent(PRIVATE_KEY)) : '';
             let isLive = Boolean(initialStatus.is_live);
             let streamUrl = initialStatus.stream_url || '';
             let isRestream = Boolean(initialStatus.is_restream);
@@ -873,13 +875,22 @@
                 if (isLive) {
                     const srcRaw = (data.source || '').toLowerCase();
                     const srcName = srcRaw === 'mixlr' ? 'Mixlr' : 'Citygate Radio';
+                    const prefix = data.is_private ? 'PRIVATE • ON AIR' : 'ON AIR';
                     statusText.textContent = listeners > 0
-                        ? `ON AIR • ${listeners} LISTENING`
-                        : 'ON AIR • CITYGATE RADIO';
+                        ? `${prefix} • ${listeners} LISTENING`
+                        : (data.is_private ? 'PRIVATE • ON AIR' : 'ON AIR • CITYGATE RADIO');
                     broadcastTitle.textContent = (data.title || '').trim() || 'Citygate Radio';
-                    broadcastSubtitle.textContent = 'The CityGate Church • Live Audio Broadcast';
+                    broadcastSubtitle.textContent = data.is_private
+                        ? 'Private Invite-Only Audio Broadcast'
+                        : 'The CityGate Church • Live Audio Broadcast';
                     sourceLabelText.textContent = 'Source: ' + srcName;
                     sourcePillWrap.style.display = 'inline-flex';
+                } else if (data.is_private) {
+                    statusText.textContent = 'PRIVATE • INVITE ONLY';
+                    broadcastTitle.textContent = 'Private Broadcast';
+                    broadcastSubtitle.textContent = 'This meeting is private. Please open the private invite link shared with you.';
+                    sourcePillWrap.style.display = 'none';
+                    if (isPlaying) stopStream();
                 } else {
                     statusText.textContent = 'OFF AIR • STANDBY';
                     broadcastTitle.textContent = 'Citygate Radio';
@@ -907,14 +918,14 @@
 
             async function fetchStatus() {
                 try {
-                    const resp = await fetch('/api/radio/status/', { cache: 'no-store' });
+                    const resp = await fetch('/api/radio/status/' + privateQuery, { cache: 'no-store' });
                     if (resp.ok) updateFromStatus(await resp.json());
                 } catch (_) {}
             }
 
             async function fetchChat() {
                 try {
-                    const resp = await fetch('/api/radio/chat/', { cache: 'no-store' });
+                    const resp = await fetch('/api/radio/chat/' + privateQuery, { cache: 'no-store' });
                     if (!resp.ok) return;
                     const data = await resp.json();
                     const msgs = (data.messages || []).slice(-12);
@@ -1028,10 +1039,10 @@
                     pendingTaps++;
                     renderUI();
                     try {
-                        const resp = await fetch('/api/radio/react/', {
+                        const resp = await fetch('/api/radio/react/' + privateQuery, {
                             method: 'POST',
                             headers: { 'Content-Type': 'application/json' },
-                            body: JSON.stringify({ reaction: key }),
+                            body: JSON.stringify({ reaction: key, private_token: PRIVATE_KEY }),
                         });
                         if (resp.ok) {
                             const data = await resp.json();
