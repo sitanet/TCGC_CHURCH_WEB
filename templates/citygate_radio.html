@@ -85,18 +85,13 @@
         }
 
         .brand-logo {
-            width: 88px;
-            height: 88px;
-            border-radius: 24px;
+            width: min(360px, 84vw);
+            height: auto;
+            max-height: 115px;
             object-fit: contain;
-            padding: 8px;
-            border: 1.5px solid rgba(212, 175, 55, 0.65);
-            background: radial-gradient(circle at 30% 30%, rgba(255, 224, 130, 0.16), rgba(255, 255, 255, 0.05));
-            box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45), 0 0 24px rgba(212, 175, 55, 0.16);
+            display: block;
+            filter: drop-shadow(0 8px 22px rgba(0, 0, 0, 0.45));
         }
-
-        .brand-title { font-size: 22px; font-weight: 800; letter-spacing: -0.015em; }
-        .brand-sub { font-size: 11px; color: var(--gold); font-weight: 700; letter-spacing: 0.1em; }
 
         .top-links { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px; }
 
@@ -527,10 +522,6 @@
         <header class="topbar">
             <a href="/" class="brand">
                 <img src="/static/images/logo_white.png?v=2" alt="The CityGate Church" class="brand-logo">
-                <div>
-                    <div class="brand-title">Citygate Radio</div>
-                    <div class="brand-sub">THE CITYGATE CHURCH • LIVE STUDIO</div>
-                </div>
             </a>
             <div class="top-links">
                 <button class="top-btn" id="shareRadioBtn" type="button">Share</button>
