@@ -661,6 +661,12 @@
                         </div>
                         <span class="stream-meta" id="audioStateLabel">128 kbps Live Audio</span>
                     </div>
+                    <div style="display:flex; justify-content:center; margin-top:10px;">
+                        <button type="button" id="dataSaverBtn" style="border:1px solid rgba(255,255,255,0.2); background:rgba(255,255,255,0.06); color:#e2e8f0; border-radius:999px; padding:6px 14px; font-size:12px; font-weight:700; cursor:pointer; display:inline-flex; align-items:center; gap:6px;">
+                            <span id="dataSaverDot" style="width:8px;height:8px;border-radius:50%;background:#64748b;"></span>
+                            <span id="dataSaverLabel">Data Saver: OFF</span>
+                        </button>
+                    </div>
                 </div>
             </section>
 
@@ -734,10 +740,14 @@
             const privateQuery = PRIVATE_KEY ? ('?key=' + encodeURIComponent(PRIVATE_KEY)) : '';
             let isLive = Boolean(initialStatus.is_live);
             let streamUrl = initialStatus.stream_url || '';
+            let lowStreamUrl = initialStatus.low_stream_url || '';
             let isRestream = Boolean(initialStatus.is_restream);
             let offsetSeconds = Number(initialStatus.offset_seconds || 0);
             let isLooping = Boolean(initialStatus.is_looping);
             let isPlaying = false;
+            let dataSaverEnabled = (() => {
+                try { return localStorage.getItem('tcgc_radio_data_saver') === '1'; } catch (_) { return false; }
+            })();
             let waveStyleIndex = 0;
             const reactionKeys = ['amen', 'blessed', 'love', 'praise'];
             const reactionCounts = {
@@ -816,6 +826,9 @@
             const playBtn = document.getElementById('playBtn');
             const playBtnLabel = document.getElementById('playBtnLabel');
             const audioStateLabel = document.getElementById('audioStateLabel');
+            const dataSaverBtn = document.getElementById('dataSaverBtn');
+            const dataSaverDot = document.getElementById('dataSaverDot');
+            const dataSaverLabel = document.getElementById('dataSaverLabel');
             const muteBtn = document.getElementById('muteBtn');
             const volumeSlider = document.getElementById('volumeSlider');
             const reactionsGrid = document.getElementById('reactionsGrid');
@@ -874,9 +887,28 @@
                 reactionTotalPill.textContent = isLive ? (formatCount(total) + ' total') : 'Active when live';
             }
 
+            function getActiveStreamUrl() {
+                if (dataSaverEnabled && lowStreamUrl) return lowStreamUrl;
+                return streamUrl;
+            }
+
+            function renderDataSaverUI() {
+                if (!dataSaverBtn) return;
+                dataSaverBtn.style.borderColor = dataSaverEnabled ? '#22c55e' : 'rgba(255,255,255,0.2)';
+                dataSaverBtn.style.background = dataSaverEnabled ? 'rgba(34,197,94,0.16)' : 'rgba(255,255,255,0.06)';
+                dataSaverBtn.style.color = dataSaverEnabled ? '#86efac' : '#e2e8f0';
+                if (dataSaverDot) dataSaverDot.style.background = dataSaverEnabled ? '#22c55e' : '#64748b';
+                if (dataSaverLabel) {
+                    dataSaverLabel.textContent = dataSaverEnabled
+                        ? (lowStreamUrl ? 'Data Saver: ON (48 kbps)' : 'Data Saver: ON')
+                        : 'Data Saver: OFF';
+                }
+            }
+
             function updateFromStatus(data) {
                 isLive = Boolean(data.is_live) && Boolean(data.stream_url);
                 streamUrl = data.stream_url || '';
+                lowStreamUrl = data.low_stream_url || '';
                 isRestream = Boolean(data.is_restream);
                 offsetSeconds = Number(data.offset_seconds || 0);
                 isLooping = Boolean(data.is_looping);
@@ -926,6 +958,7 @@
                     }
                 }
                 renderListeners(data.radio_listeners || [], data.radio_guest_count || 0, data.radio_connected_count || 0);
+                renderDataSaverUI();
                 renderUI();
             }
 
@@ -993,20 +1026,24 @@
             }
 
             function startStream() {
-                if (!isLive || !streamUrl) return;
+                const chosenUrl = getActiveStreamUrl();
+                if (!isLive || !chosenUrl) return;
                 usingFallbackAudio = false;
                 activeAudio = audio;
                 ensureGainBoost();
                 applyVolume(targetGain);
-                const sep = streamUrl.includes('?') ? '&' : '?';
-                const srcUrl = isRestream ? streamUrl : `${streamUrl}${sep}_t=${Date.now()}`;
+                const sep = chosenUrl.includes('?') ? '&' : '?';
+                const srcUrl = isRestream ? chosenUrl : `${chosenUrl}${sep}_t=${Date.now()}`;
                 audio.loop = isRestream && isLooping;
                 audio.src = srcUrl;
                 _attachSeekIfRestream(audio);
                 audioStateLabel.textContent = 'Connecting...';
+                const playingText = (dataSaverEnabled && lowStreamUrl)
+                    ? 'Playing Live • Data Saver (48 kbps)'
+                    : 'Playing Live • 128 kbps';
                 audio.play().then(() => {
                     isPlaying = true;
-                    audioStateLabel.textContent = 'Playing Live • 128 kbps';
+                    audioStateLabel.textContent = playingText;
                     renderUI();
                     sendHeartbeat(false);
                 }).catch(() => {
@@ -1055,7 +1092,9 @@
                 el.addEventListener('playing', () => {
                     if (el === activeAudio) {
                         isPlaying = true;
-                        audioStateLabel.textContent = 'Playing Live • 128 kbps';
+                        audioStateLabel.textContent = (dataSaverEnabled && lowStreamUrl)
+                            ? 'Playing Live • Data Saver (48 kbps)'
+                            : 'Playing Live • 128 kbps';
                         renderUI();
                     }
                 });
@@ -1149,12 +1188,25 @@
             emblemCore.addEventListener('click', () => { if (isPlaying) setWaveStyle(waveStyleIndex + 1); });
 
             setInterval(() => { if (isPlaying) setWaveStyle(waveStyleIndex + 1); }, 10000);
-            // Adaptive data-saver polling: 15s when live, 30s when off air, paused when tab is hidden
+            if (dataSaverBtn) {
+                dataSaverBtn.addEventListener('click', () => {
+                    dataSaverEnabled = !dataSaverEnabled;
+                    try { localStorage.setItem('tcgc_radio_data_saver', dataSaverEnabled ? '1' : '0'); } catch (_) {}
+                    renderDataSaverUI();
+                    if (isLive && isPlaying && lowStreamUrl) {
+                        startStream();
+                    }
+                });
+            }
+
+            // Adaptive data-saver polling: 15s when live, 30s when off air, 60s & no chat when Data Saver is ON, paused when hidden
             let pollTick = 0;
             setInterval(() => {
                 if (document.hidden) return;
                 pollTick++;
-                if (isLive) {
+                if (dataSaverEnabled) {
+                    if (pollTick % 4 === 0) fetchStatus();
+                } else if (isLive) {
                     fetchStatus();
                     fetchChat();
                 } else if (pollTick % 2 === 0) {
@@ -1321,6 +1373,7 @@
 
             requestAnimationFrame(renderWaves);
             renderListeners(initialStatus.radio_listeners || [], initialStatus.radio_guest_count || 0, initialStatus.radio_connected_count || 0);
+            renderDataSaverUI();
             renderUI();
             fetchChat();
             sendHeartbeat(false);
