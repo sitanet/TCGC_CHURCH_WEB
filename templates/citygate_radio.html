@@ -585,8 +585,12 @@
                             <span class="status-dot"></span>
                             <span id="statusText">
                                 {% if live_status.is_live %}
-                                    {% if live_status.listener_count > 0 %}
+                                    {% if live_status.listener_count > 0 or live_status.radio_connected_count > 0 %}
+                                        {% if live_status.listener_count >= live_status.radio_connected_count %}
                                         ON AIR • {{ live_status.listener_count }} LISTENING
+                                        {% else %}
+                                        ON AIR • {{ live_status.radio_connected_count }} LISTENING
+                                        {% endif %}
                                     {% else %}
                                         ON AIR • CITYGATE RADIO
                                     {% endif %}
@@ -876,7 +880,10 @@
                 isRestream = Boolean(data.is_restream);
                 offsetSeconds = Number(data.offset_seconds || 0);
                 isLooping = Boolean(data.is_looping);
-                const listeners = Number(data.listener_count || 0);
+                const listeners = Math.max(
+                    Number(data.listener_count || 0),
+                    Number(data.radio_connected_count || 0)
+                );
 
                 if (isLive) {
                     const srcRaw = (data.source || '').toLowerCase();
@@ -1001,6 +1008,7 @@
                     isPlaying = true;
                     audioStateLabel.textContent = 'Playing Live • 128 kbps';
                     renderUI();
+                    sendHeartbeat(false);
                 }).catch(() => {
                     if (!usingFallbackAudio) {
                         startFallbackStream(srcUrl);
