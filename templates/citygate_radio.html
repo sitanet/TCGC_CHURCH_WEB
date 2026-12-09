@@ -1149,7 +1149,24 @@
             emblemCore.addEventListener('click', () => { if (isPlaying) setWaveStyle(waveStyleIndex + 1); });
 
             setInterval(() => { if (isPlaying) setWaveStyle(waveStyleIndex + 1); }, 10000);
-            setInterval(() => { fetchStatus(); fetchChat(); }, 5000);
+            // Adaptive data-saver polling: 15s when live, 30s when off air, paused when tab is hidden
+            let pollTick = 0;
+            setInterval(() => {
+                if (document.hidden) return;
+                pollTick++;
+                if (isLive) {
+                    fetchStatus();
+                    fetchChat();
+                } else if (pollTick % 2 === 0) {
+                    fetchStatus();
+                }
+            }, 15000);
+            document.addEventListener('visibilitychange', () => {
+                if (!document.hidden) {
+                    fetchStatus();
+                    if (isLive) fetchChat();
+                }
+            });
 
             function drawAurora(ctx, w, h, phase, alphaScale) {
                 const midY = h * (alphaScale < 1 ? 0.62 : 0.54);
@@ -1308,8 +1325,8 @@
             fetchChat();
             sendHeartbeat(false);
             setInterval(() => {
-                if (!document.hidden) sendHeartbeat(false);
-            }, 25000);
+                if (!document.hidden || isPlaying) sendHeartbeat(false);
+            }, 45000);
             window.addEventListener('beforeunload', () => sendHeartbeat(true));
         })();
     </script>
