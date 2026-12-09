@@ -745,6 +745,10 @@
             let pendingTaps = 0;
 
             const audio = document.getElementById('radioAudio');
+            const fallbackAudio = new Audio();
+            fallbackAudio.preload = 'none';
+            let activeAudio = audio;
+            let usingFallbackAudio = false;
             const volPercent = document.getElementById('volPercent');
             let audioCtx = null;
             let gainNode = null;
@@ -788,8 +792,10 @@
                 targetGain = Math.max(0, Math.min(4, Number(val)));
                 audio.muted = targetGain === 0;
                 audio.volume = Math.min(1, targetGain);
+                fallbackAudio.muted = targetGain === 0;
+                fallbackAudio.volume = Math.min(1, targetGain);
                 if (gainNode) {
-                    gainNode.gain.value = audio.muted ? 0 : targetGain;
+                    gainNode.gain.value = (audio.muted || usingFallbackAudio) ? 0 : targetGain;
                 }
                 if (volPercent) {
                     volPercent.textContent = Math.round(targetGain * 100) + '%';
@@ -940,25 +946,35 @@
                 } catch (_) {}
             }
 
-            function startStream() {
-                if (!isLive || !streamUrl) return;
-                ensureGainBoost();
-                applyVolume(targetGain);
-                const sep = streamUrl.includes('?') ? '&' : '?';
-                audio.loop = isRestream && isLooping;
-                audio.src = isRestream ? streamUrl : `${streamUrl}${sep}_t=${Date.now()}`;
+            function _attachSeekIfRestream(el) {
                 if (isRestream && offsetSeconds > 0) {
                     const seekTarget = offsetSeconds;
                     const onMeta = () => {
                         try {
-                            if (audio.duration && seekTarget < audio.duration) audio.currentTime = seekTarget;
+                            if (el.duration && isFinite(el.duration) && seekTarget < el.duration) {
+                                el.currentTime = seekTarget;
+                            }
                         } catch (_) {}
-                        audio.removeEventListener('loadedmetadata', onMeta);
+                        el.removeEventListener('loadedmetadata', onMeta);
                     };
-                    audio.addEventListener('loadedmetadata', onMeta);
+                    el.addEventListener('loadedmetadata', onMeta);
                 }
+            }
+
+            function startFallbackStream(srcUrl) {
+                try {
+                    audio.pause();
+                    audio.removeAttribute('src');
+                    audio.load();
+                } catch (_) {}
+                usingFallbackAudio = true;
+                activeAudio = fallbackAudio;
+                fallbackAudio.loop = isRestream && isLooping;
+                fallbackAudio.src = srcUrl;
+                _attachSeekIfRestream(fallbackAudio);
+                applyVolume(targetGain);
                 audioStateLabel.textContent = 'Connecting...';
-                audio.play().then(() => {
+                fallbackAudio.play().then(() => {
                     isPlaying = true;
                     audioStateLabel.textContent = 'Playing Live • 128 kbps';
                     renderUI();
@@ -969,10 +985,43 @@
                 });
             }
 
+            function startStream() {
+                if (!isLive || !streamUrl) return;
+                usingFallbackAudio = false;
+                activeAudio = audio;
+                ensureGainBoost();
+                applyVolume(targetGain);
+                const sep = streamUrl.includes('?') ? '&' : '?';
+                const srcUrl = isRestream ? streamUrl : `${streamUrl}${sep}_t=${Date.now()}`;
+                audio.loop = isRestream && isLooping;
+                audio.src = srcUrl;
+                _attachSeekIfRestream(audio);
+                audioStateLabel.textContent = 'Connecting...';
+                audio.play().then(() => {
+                    isPlaying = true;
+                    audioStateLabel.textContent = 'Playing Live • 128 kbps';
+                    renderUI();
+                }).catch(() => {
+                    if (!usingFallbackAudio) {
+                        startFallbackStream(srcUrl);
+                    } else {
+                        isPlaying = false;
+                        audioStateLabel.textContent = 'Tap Listen Live again';
+                        renderUI();
+                    }
+                });
+            }
+
             function stopStream() {
-                audio.pause();
-                audio.removeAttribute('src');
-                audio.load();
+                [audio, fallbackAudio].forEach((el) => {
+                    try {
+                        el.pause();
+                        el.removeAttribute('src');
+                        el.load();
+                    } catch (_) {}
+                });
+                usingFallbackAudio = false;
+                activeAudio = audio;
                 isPlaying = false;
                 audioStateLabel.textContent = '128 kbps Live Audio';
                 renderUI();
@@ -984,9 +1033,28 @@
                 else startStream();
             });
 
-            audio.addEventListener('waiting', () => { if (isPlaying) audioStateLabel.textContent = 'Buffering live audio...'; });
-            audio.addEventListener('playing', () => { isPlaying = true; audioStateLabel.textContent = 'Playing Live • 128 kbps'; renderUI(); });
-            audio.addEventListener('ended', () => { if (isLive && isPlaying) startStream(); });
+            audio.addEventListener('error', () => {
+                if (isLive && streamUrl && !usingFallbackAudio && audio.getAttribute('src')) {
+                    const sep = streamUrl.includes('?') ? '&' : '?';
+                    const srcUrl = isRestream ? streamUrl : `${streamUrl}${sep}_t=${Date.now()}`;
+                    startFallbackStream(srcUrl);
+                }
+            });
+            [audio, fallbackAudio].forEach((el) => {
+                el.addEventListener('waiting', () => {
+                    if (el === activeAudio && isPlaying) audioStateLabel.textContent = 'Buffering live audio...';
+                });
+                el.addEventListener('playing', () => {
+                    if (el === activeAudio) {
+                        isPlaying = true;
+                        audioStateLabel.textContent = 'Playing Live • 128 kbps';
+                        renderUI();
+                    }
+                });
+                el.addEventListener('ended', () => {
+                    if (el === activeAudio && isLive && isPlaying) startStream();
+                });
+            });
 
             volumeSlider.addEventListener('input', (e) => {
                 ensureGainBoost();
@@ -999,6 +1067,7 @@
                     applyVolume(restored);
                 } else {
                     audio.muted = true;
+                    fallbackAudio.muted = true;
                     if (gainNode) gainNode.gain.value = 0;
                     muteBtn.textContent = '🔇';
                     if (volPercent) volPercent.textContent = '0%';
