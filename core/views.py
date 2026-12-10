@@ -1531,6 +1531,7 @@ def citygate_radio(request):
         'live_status': live_status,
         'live_status_json': json.dumps(live_status),
         'private_key': private_key,
+        'christmas_effect_enabled': _is_christmas_effect_enabled(),
     })
 
 
