@@ -709,6 +709,28 @@ def api_live_video(request):
     return JsonResponse(info)
 
 
+def _is_christmas_effect_enabled():
+    from django.core.cache import cache
+    ck = 'tcgc_web_christmas_effect_v1'
+    cached = cache.get(ck)
+    if cached is not None:
+        return bool(cached)
+    enabled = True
+    try:
+        req = urllib.request.Request(
+            'https://tcgc.thecitygatechurch.org/api/christmas-effect/',
+            headers={'User-Agent': 'TCGC-Web/1.0'},
+        )
+        with urllib.request.urlopen(req, timeout=1.5) as resp:
+            data = json.loads(resp.read().decode('utf-8'))
+            if isinstance(data, dict) and 'enabled' in data:
+                enabled = bool(data['enabled'])
+    except Exception:
+        pass
+    cache.set(ck, enabled, timeout=45)
+    return enabled
+
+
 def home(request):
     if request.method == 'POST' and request.POST.get('form_type') == 'give_online':
         first_name = request.POST.get('first_name', '').strip()
@@ -742,6 +764,7 @@ def home(request):
         'active_page': 'home',
         'youtube_live_info': youtube_live_info,
         'youtube_live_json': json.dumps(youtube_live_info),
+        'christmas_effect_enabled': _is_christmas_effect_enabled(),
     })
 
 
