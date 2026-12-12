@@ -607,6 +607,30 @@
             .reactions-grid { grid-template-columns: repeat(2, 1fr); gap: 8px; }
             .brand-sub { font-size: 9.5px; }
         }
+
+        /* Large screens & Smart TVs: scale the whole layout up proportionally */
+        @media (min-width: 1500px) {
+            .container { max-width: 1240px; }
+            body { zoom: 1.2; }
+        }
+        @media (min-width: 1800px) {
+            body { zoom: 1.4; }
+        }
+        @media (min-width: 2400px) {
+            body { zoom: 1.9; }
+        }
+        @media (min-width: 3200px) {
+            body { zoom: 2.6; }
+        }
+
+        /* Visible focus ring for TV remote (D-pad) navigation */
+        button:focus, a:focus, input:focus, textarea:focus, [tabindex]:focus {
+            outline: 3px solid #F3D479;
+            outline-offset: 3px;
+        }
+        body.is-tv button:focus, body.is-tv a:focus {
+            box-shadow: 0 0 0 6px rgba(243, 212, 121, 0.35);
+        }
     </style>
 </head>
 <body>
@@ -908,7 +932,40 @@
             let gainNode = null;
             let targetGain = 2.0;
 
+            // Smart TV browsers (Samsung Tizen, LG webOS, Sony/Android TV, Fire TV, Hisense VIDAA, etc.)
+            // often cannot route live streams through Web Audio and may not return a Promise from play().
+            const IS_TV = /SmartTV|SMART-TV|Tizen|Web0S|webOS|NetCast|BRAVIA|HbbTV|VIDAA|AFT[A-Z]|Android TV|GoogleTV|CrKey|Roku|Viera|Philips|TV Safari|Large Screen/i.test(navigator.userAgent || '');
+            if (IS_TV) {
+                try { document.body.classList.add('is-tv'); } catch (_) {}
+                audio.removeAttribute('crossorigin');
+                targetGain = 1.0;
+            }
+
+            function safePlay(el) {
+                let result;
+                try {
+                    result = el.play();
+                } catch (err) {
+                    return Promise.reject(err);
+                }
+                if (result && typeof result.then === 'function') return result;
+                // Older TV browsers: play() returns undefined, so wait for the playing/error events
+                return new Promise(function (resolve, reject) {
+                    let done = false;
+                    function cleanup() {
+                        el.removeEventListener('playing', onOk);
+                        el.removeEventListener('error', onFail);
+                    }
+                    function onOk() { if (done) return; done = true; cleanup(); resolve(); }
+                    function onFail() { if (done) return; done = true; cleanup(); reject(new Error('play failed')); }
+                    el.addEventListener('playing', onOk);
+                    el.addEventListener('error', onFail);
+                    setTimeout(function () { if (!done) { done = true; cleanup(); resolve(); } }, 10000);
+                });
+            }
+
             function ensureGainBoost() {
+                if (IS_TV) return;
                 try {
                     const AudioCtx = window.AudioContext || window.webkitAudioContext;
                     if (!AudioCtx) return;
@@ -1110,11 +1167,11 @@
                 renderUI();
             }
 
-            async function fetchStatus() {
-                try {
-                    const resp = await fetch('/api/radio/status/' + privateQuery, { cache: 'no-store' });
-                    if (resp.ok) updateFromStatus(await resp.json());
-                } catch (_) {}
+            function fetchStatus() {
+                return fetch('/api/radio/status/' + privateQuery, { cache: 'no-store' })
+                    .then(function (resp) { return resp.ok ? resp.json() : null; })
+                    .then(function (data) { if (data) updateFromStatus(data); })
+                    .catch(function () {});
             }
 
             function formatChatTime(tsVal) {
@@ -1127,11 +1184,15 @@
                 return `${hrs}h ago`;
             }
 
-            async function fetchChat() {
+            function fetchChat() {
+                return fetch('/api/radio/chat/' + privateQuery, { cache: 'no-store' })
+                    .then(function (resp) { return resp.ok ? resp.json() : null; })
+                    .then(function (data) { if (data) renderChatData(data); })
+                    .catch(function () {});
+            }
+
+            function renderChatData(data) {
                 try {
-                    const resp = await fetch('/api/radio/chat/' + privateQuery, { cache: 'no-store' });
-                    if (!resp.ok) return;
-                    const data = await resp.json();
                     const allMsgs = data.messages || [];
                     const msgs = allMsgs.slice(-50);
                     if (chatCountBadge) chatCountBadge.textContent = `${allMsgs.length} msg${allMsgs.length === 1 ? '' : 's'}`;
@@ -1200,7 +1261,7 @@
                 _attachSeekIfRestream(fallbackAudio);
                 applyVolume(targetGain);
                 audioStateLabel.textContent = 'Connecting...';
-                fallbackAudio.play().then(() => {
+                safePlay(fallbackAudio).then(() => {
                     isPlaying = true;
                     audioStateLabel.textContent = 'Playing Live • 128 kbps';
                     renderUI();
@@ -1227,7 +1288,7 @@
                 const playingText = (dataSaverEnabled && lowStreamUrl)
                     ? 'Playing Live • Data Saver (48 kbps)'
                     : 'Playing Live • 128 kbps';
-                audio.play().then(() => {
+                safePlay(audio).then(() => {
                     isPlaying = true;
                     audioStateLabel.textContent = playingText;
                     renderUI();
@@ -1307,20 +1368,26 @@
                 }
             });
 
-            shareRadioBtn.addEventListener('click', async () => {
+            shareRadioBtn.addEventListener('click', () => {
                 const shareData = {
                     title: 'Citygate Radio — The CityGate Church',
                     text: 'Tune in live to Citygate Radio!',
                     url: window.location.href,
                 };
+                const copyLink = () => {
+                    try {
+                        if (!navigator.clipboard) return;
+                        navigator.clipboard.writeText(window.location.href).then(() => {
+                            shareRadioBtn.textContent = 'Copied!';
+                            setTimeout(() => { shareRadioBtn.textContent = 'Share'; }, 2000);
+                        }).catch(() => {});
+                    } catch (_) {}
+                };
                 if (navigator.share) {
-                    try { await navigator.share(shareData); return; } catch (_) {}
+                    navigator.share(shareData).catch(copyLink);
+                } else {
+                    copyLink();
                 }
-                try {
-                    await navigator.clipboard.writeText(window.location.href);
-                    shareRadioBtn.textContent = 'Copied!';
-                    setTimeout(() => { shareRadioBtn.textContent = 'Share'; }, 2000);
-                } catch (_) {}
             });
 
             function spawnFloatingEmoji(emoji) {
@@ -1333,30 +1400,32 @@
             }
 
             document.querySelectorAll('.react-btn').forEach((btn) => {
-                btn.addEventListener('click', async () => {
+                btn.addEventListener('click', () => {
                     if (!isLive) return;
                     const key = btn.dataset.key;
                     spawnFloatingEmoji(btn.dataset.emoji);
                     reactionCounts[key] = (reactionCounts[key] || 0) + 1;
                     pendingTaps++;
                     renderUI();
-                    try {
-                        const resp = await fetch('/api/radio/react/' + privateQuery, {
-                            method: 'POST',
-                            headers: { 'Content-Type': 'application/json' },
-                            body: JSON.stringify({ reaction: key, private_token: PRIVATE_KEY }),
-                        });
-                        if (resp.ok) {
-                            const data = await resp.json();
-                            if (data.reactions) {
-                                for (const k of reactionKeys) {
+                    const finish = () => {
+                        pendingTaps = Math.max(0, pendingTaps - 1);
+                        renderUI();
+                    };
+                    fetch('/api/radio/react/' + privateQuery, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ reaction: key, private_token: PRIVATE_KEY }),
+                    })
+                        .then((resp) => (resp.ok ? resp.json() : null))
+                        .then((data) => {
+                            if (data && data.reactions) {
+                                reactionKeys.forEach((k) => {
                                     reactionCounts[k] = Math.max(Number(data.reactions[k] || 0), reactionCounts[k] || 0);
-                                }
+                                });
                             }
-                        }
-                    } catch (_) {}
-                    pendingTaps = Math.max(0, pendingTaps - 1);
-                    renderUI();
+                            finish();
+                        })
+                        .catch(finish);
                 });
             });
 
